@@ -6,134 +6,374 @@
 <title>Фильтр экспорта Telegram</title>
 <style>
   :root {
-    --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #6b7385; --line: #e3e6ec;
-    --accent: #2f7de1; --accent-text: #ffffff; --ok: #1f9d55; --warn: #c27c0e; --err: #d64545;
-    --drop: #eef4fd;
+    --bg: #f3f5f9; --surface: #ffffff; --surface-2: #f7f8fb; --text: #182031; --muted: #667089;
+    --line: #e2e6ee; --accent: #2b7de9; --accent-soft: #e8f1fd; --accent-text: #fff;
+    --ok: #17915a; --ok-soft: #e6f6ee; --warn: #b26b00; --warn-soft: #fff4e0; --err: #d23f3f; --err-soft: #fdecec;
+    --shadow: 0 1px 2px rgba(20, 30, 50, .05), 0 4px 16px rgba(20, 30, 50, .05);
+    --radius: 14px;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #15181e; --card: #1e222a; --text: #e6e9ef; --muted: #8d95a7; --line: #2e333d;
-      --accent: #4b93ee; --accent-text: #ffffff; --ok: #3cc27a; --warn: #e0a23a; --err: #ef6b6b;
-      --drop: #1d2736;
+      --bg: #10131a; --surface: #191d26; --surface-2: #1f2430; --text: #e8ebf2; --muted: #8e97ab;
+      --line: #2a303d; --accent: #4d95f0; --accent-soft: #1c2a40; --accent-text: #fff;
+      --ok: #3cc480; --ok-soft: #15302a; --warn: #f0a63a; --warn-soft: #33281a; --err: #f07070; --err-soft: #3a1f22;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .2);
     }
   }
   * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
   body {
     margin: 0; background: var(--bg); color: var(--text);
-    font: 14px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif;
+    font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
-  main { max-width: 780px; margin: 0 auto; padding: 28px 20px 60px; }
-  h1 { font-size: 22px; margin: 0 0 4px; }
-  .sub { color: var(--muted); margin: 0 0 22px; }
+  main { max-width: 820px; margin: 0 auto; padding: 36px 20px 120px; }
+  svg { flex: none; }
+  .icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* header */
+  header { display: flex; gap: 14px; align-items: center; margin-bottom: 20px; }
+  .logo {
+    width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center;
+    background: linear-gradient(135deg, #4d9cf5, #2468d6); color: #fff; box-shadow: 0 6px 18px rgba(43, 125, 233, .35);
+  }
+  .logo .icon { width: 24px; height: 24px; }
+  h1 { font-size: 22px; line-height: 1.2; margin: 0; letter-spacing: -.01em; }
+  .sub { color: var(--muted); margin: 3px 0 0; }
+
+  /* browser notice */
+  .notice {
+    display: flex; gap: 12px; padding: 12px 16px; border-radius: 12px; margin-bottom: 18px;
+    border: 1px solid transparent; font-size: 13.5px;
+  }
+  .notice[hidden] { display: none; }
+  .notice .icon { margin-top: 1px; }
+  .notice.ok { background: var(--ok-soft); color: var(--text); }
+  .notice.ok .icon { color: var(--ok); }
+  .notice.warn { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+  .notice.warn .icon { color: var(--warn); }
+  .notice.err { background: var(--err-soft); border-color: color-mix(in srgb, var(--err) 35%, transparent); }
+  .notice.err .icon { color: var(--err); }
+  .notice b { font-weight: 600; }
+  .notice ol { margin: 6px 0 2px; padding-left: 20px; }
+  .notice li { margin: 2px 0; }
+  .notice details { margin-top: 6px; color: var(--muted); }
+  .notice summary { cursor: pointer; width: fit-content; }
+  .notice table { border-collapse: collapse; margin-top: 6px; }
+  .notice td { padding: 2px 14px 2px 0; }
+  code.flag {
+    font: 12.5px/1 Consolas, "Cascadia Mono", monospace; background: var(--surface); border: 1px solid var(--line);
+    padding: 3px 6px; border-radius: 6px; user-select: all;
+  }
+  .btn.copy { padding: 2px 9px; font-size: 12px; margin: 0 4px; border-radius: 6px; vertical-align: 1px; }
+
+  /* cards */
   .card {
-    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-    padding: 18px 20px; margin-bottom: 16px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 20px 22px; margin-bottom: 16px; box-shadow: var(--shadow); transition: opacity .2s;
   }
-  .card h2 { font-size: 15px; margin: 0 0 12px; display: flex; gap: 8px; align-items: center; }
+  .card.disabled { opacity: .5; pointer-events: none; filter: saturate(.6); }
+  .card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .card-head h2 { font-size: 15.5px; margin: 0; flex: 1; }
   .step {
-    display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
-    background: var(--accent); color: var(--accent-text); font-size: 12px; font-weight: 600;
+    display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px;
+    background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 700;
   }
-  .card.disabled { opacity: .45; pointer-events: none; }
+  .link-btn { background: none; border: 0; color: var(--accent); padding: 2px 4px; font-size: 13px; cursor: pointer; }
+  .link-btn:hover { text-decoration: underline; }
+
+  /* buttons */
+  button { font: inherit; cursor: pointer; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--text); font-weight: 500;
+    transition: border-color .15s, background .15s, transform .05s;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn:active { transform: translateY(1px); }
+  .btn .icon { width: 18px; height: 18px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.07); }
+  .btn:disabled { opacity: .45; cursor: default; filter: none; transform: none; }
+  .btn.big { padding: 12px 22px; font-size: 15px; border-radius: 12px; }
+
+  /* drop zone */
   #drop {
-    border: 2px dashed var(--line); border-radius: 10px; padding: 26px; text-align: center;
-    cursor: pointer; color: var(--muted); transition: background .15s, border-color .15s;
+    border: 2px dashed var(--line); border-radius: 12px; padding: 30px 20px; text-align: center;
+    transition: background .15s, border-color .15s; display: flex; flex-direction: column; align-items: center; gap: 10px;
   }
-  #drop:hover, #drop.over { background: var(--drop); border-color: var(--accent); color: var(--text); }
-  #drop strong { color: var(--text); }
-  .info { margin-top: 12px; color: var(--muted); }
-  .info b { color: var(--text); font-weight: 600; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; }
-  label.row {
-    display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer;
+  #drop.over { background: var(--accent-soft); border-color: var(--accent); }
+  #drop .big-ico {
+    width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center;
+    background: var(--accent-soft); color: var(--accent);
   }
-  label.row:hover { background: var(--bg); }
-  label.row input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
-  label.row .name { flex: 1; }
-  label.row .cnt { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
-  .sep { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
-  .hint { color: var(--muted); font-size: 12.5px; margin: 2px 0 0 32px; }
-  .out-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .out-row input[type=text] {
-    flex: 1; min-width: 200px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px;
-    background: var(--bg); color: var(--text); font: inherit;
+  #drop .big-ico .icon { width: 28px; height: 28px; }
+  #drop .title { font-weight: 600; font-size: 15px; }
+  #drop .muted { font-size: 12.5px; }
+  .muted { color: var(--muted); }
+
+  /* source summary */
+  #src-info:empty { display: none; }
+  #src-info { margin-top: 14px; }
+  .loading { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+  .spinner {
+    width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--line); border-top-color: var(--accent);
+    animation: spin .8s linear infinite;
   }
-  button {
-    font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line);
-    background: var(--card); color: var(--text); cursor: pointer;
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .error-box { background: var(--err-soft); color: var(--err); padding: 10px 14px; border-radius: 10px; }
+  .chat-title { font-size: 17px; font-weight: 600; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .chat-title .icon { color: var(--ok); }
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill {
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 13px;
   }
-  button:hover { border-color: var(--accent); }
-  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
-  button:disabled { opacity: .5; cursor: default; }
-  .total { margin: 14px 0 12px; font-size: 15px; }
-  .total b { font-variant-numeric: tabular-nums; }
-  progress { width: 100%; height: 8px; margin-top: 12px; accent-color: var(--accent); }
-  #status { margin-top: 8px; color: var(--muted); min-height: 1.5em; }
+  .pill b { font-weight: 600; }
+  .pill.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+  .src-loaded #drop { padding: 14px 18px; flex-direction: row; text-align: left; }
+  .src-loaded #drop .big-ico { width: 40px; height: 40px; border-radius: 12px; }
+  .src-loaded #drop .big-ico .icon { width: 22px; height: 22px; }
+  .src-loaded #drop .texts { flex: 1; }
+  .src-loaded #drop .muted { display: none; }
+
+  /* type tiles */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+  .tile {
+    position: relative; display: flex; align-items: center; gap: 11px; padding: 11px 30px 11px 12px; cursor: pointer;
+    border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); user-select: none;
+    transition: border-color .15s, background .15s;
+  }
+  .tile input { position: absolute; opacity: 0; pointer-events: none; }
+  .tile .t-ico {
+    width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+    background: var(--surface-2); color: var(--muted); transition: background .15s, color .15s;
+  }
+  .tile .t-body { display: flex; flex-direction: column; min-width: 0; }
+  .tile .t-name { font-weight: 600; }
+  .tile .t-meta { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .tile .check {
+    position: absolute; top: 8px; right: 8px; width: 18px; height: 18px; border-radius: 6px;
+    border: 1.5px solid var(--line); display: grid; place-items: center; color: transparent;
+  }
+  .tile .check .icon { width: 12px; height: 12px; stroke-width: 3; }
+  .tile:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+  .tile:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+  .tile:has(input:checked) .t-ico { background: var(--accent); color: #fff; }
+  .tile:has(input:checked) .check { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .tile:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* switch rows */
+  .opts { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 6px; }
+  .opt { display: flex; align-items: center; gap: 14px; padding: 10px 2px; cursor: pointer; }
+  .opt + .opt { border-top: 1px solid var(--line); }
+  .opt .o-text { flex: 1; }
+  .opt .o-name { font-weight: 500; }
+  .opt .o-hint { color: var(--muted); font-size: 12.5px; }
+  .badge {
+    font-size: 12.5px; color: var(--muted); background: var(--surface-2); border: 1px solid var(--line);
+    border-radius: 999px; padding: 2px 10px; font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .badge:empty { display: none; }
+  .tile .t-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .switch {
+    appearance: none; -webkit-appearance: none; width: 40px; height: 23px; border-radius: 999px; margin: 0; cursor: pointer;
+    background: var(--line); position: relative; transition: background .2s; flex: none;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 17px; height: 17px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .2s;
+  }
+  .switch:checked { background: var(--accent); }
+  .switch:checked::after { transform: translateX(17px); }
+  .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* output */
+  .field { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+  .field label { font-size: 13px; color: var(--muted); }
+  .out-pick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .path {
+    display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 10px;
+    background: var(--surface-2); border: 1px solid var(--line); font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px;
+  }
+  .path.empty { font-family: inherit; color: var(--muted); border-style: dashed; }
+  .path .icon { width: 16px; height: 16px; color: var(--accent); }
+  input[type=text] {
+    padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2);
+    color: var(--text); font: inherit; outline: none; transition: border-color .15s;
+  }
+  input[type=text]:focus { border-color: var(--accent); }
+
+  /* bottom bar */
+  #bar {
+    position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(12px);
+    border-top: 1px solid var(--line); transform: translateY(110%); transition: transform .25s;
+  }
+  #bar.show { transform: none; }
+  .bar-in { max-width: 820px; margin: 0 auto; display: flex; align-items: center; gap: 16px; }
+  .bar-text { flex: 1; min-width: 0; }
+  #total { font-size: 15px; }
+  #total b { font-variant-numeric: tabular-nums; }
+  #status { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #status:empty { display: none; }
   #status.ok { color: var(--ok); }
   #status.err { color: var(--err); }
-  .banner {
-    border: 1px solid var(--warn); color: var(--warn); border-radius: 10px; padding: 10px 14px;
-    margin-bottom: 16px; display: none;
+  .progress { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; margin-top: 6px; }
+  .progress[hidden] { display: none; }
+  .progress > div { height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width .2s; }
+
+  /* result */
+  #done[hidden] { display: none; }
+  #done { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+  #done .card-head .icon { color: var(--ok); width: 24px; height: 24px; }
+  #done .card-head h2 { font-size: 16px; }
+  .done-path { margin: 4px 0 12px; }
+  .steps-hint { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+  #done.has-errors { border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); }
+  #done.has-errors .card-head .icon { color: var(--warn); }
+</style>
+
+<style>
+  header .h-text { flex: 1; }
+  .lang {
+    display: inline-flex; padding: 3px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line);
+    align-self: flex-start;
   }
-  .muted { color: var(--muted); }
+  .lang button {
+    border: 0; background: none; color: var(--muted); padding: 4px 10px; border-radius: 7px; font-size: 12.5px; font-weight: 600;
+  }
+  .lang button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+  .lang button:not([aria-pressed="true"]):hover { color: var(--text); }
+  details.why { margin-top: 12px; color: var(--muted); font-size: 13px; }
+  details.why summary { cursor: pointer; width: fit-content; list-style: none; display: inline-flex; align-items: center; gap: 6px; }
+  details.why summary::-webkit-details-marker { display: none; }
+  details.why summary::before {
+    content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg); transition: transform .15s; margin-right: 2px;
+  }
+  details.why[open] summary::before { transform: rotate(45deg); }
+  details.why summary:hover { color: var(--text); }
+  details.why p { margin: 8px 0 0; }
 </style>
 </head>
 <body>
-<main>
-  <h1>Фильтр экспорта Telegram</h1>
-  <p class="sub">Копирует нужные файлы из экспорта чата без миниатюр и репостов. Работает локально, файлы никуда не отправляются.</p>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-funnel" viewBox="0 0 24 24"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-folder-out" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9.5 13.5 12 16l2.5-2.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17.2v.1"/></symbol>
+    <symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></symbol>
+    <symbol id="t-photo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/></symbol>
+    <symbol id="t-video" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.2v5.6l4.6-2.8z"/></symbol>
+    <symbol id="t-gif" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 10.2a2 2 0 1 0 0 3.6v-1.6H9M13 9.5v5M16 14.5v-5h2.2M16 12h1.8"/></symbol>
+    <symbol id="t-round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10.2 9v6l4.8-3z"/></symbol>
+    <symbol id="t-voice" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
+    <symbol id="t-audio" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></symbol>
+    <symbol id="t-document" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+    <symbol id="t-sticker" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9h9z"/><path d="M8.5 14.5a4 4 0 0 0 7 0M9 9.5v.1M15 9.5v.1"/></symbol>
+    <symbol id="t-other" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12h.1M12 12h.1M16 12h.1"/></symbol>
+  </defs>
+</svg>
 
-  <div class="banner" id="unsupported">
-    Этот браузер не умеет работать с папками. Откройте файл в <b>Microsoft Edge</b> или <b>Google Chrome</b>.
-  </div>
+<main>
+  <header>
+    <div class="logo"><svg class="icon"><use href="#i-funnel"/></svg></div>
+    <div class="h-text">
+      <h1 data-i18n="title"></h1>
+      <p class="sub" data-i18n="subtitle"></p>
+    </div>
+    <div class="lang" role="group" aria-label="Language">
+      <button data-lang="ru">RU</button><button data-lang="en">EN</button>
+    </div>
+  </header>
+
+  <div class="notice" id="notice" hidden></div>
 
   <section class="card" id="card-src">
-    <h2><span class="step">1</span> Папка экспорта</h2>
-    <div id="drop" tabindex="0">
-      <strong>Перетащите сюда папку экспорта</strong><br>или нажмите, чтобы выбрать
-      <div class="muted" style="margin-top:6px;font-size:12.5px">Папка с result.json (JSON-экспорт) или messages.html (HTML-экспорт)</div>
+    <div class="card-head"><span class="step">1</span><h2 data-i18n="step1"></h2></div>
+    <div id="drop">
+      <div class="big-ico"><svg class="icon"><use href="#i-folder"/></svg></div>
+      <div class="texts">
+        <div class="title" id="drop-title"></div>
+        <div class="muted" data-i18n-html="dropHint"></div>
+      </div>
+      <button class="btn primary" id="btn-src"><svg class="icon"><use href="#i-folder"/></svg><span></span></button>
     </div>
-    <div class="info" id="src-info"></div>
+    <div id="src-info"></div>
   </section>
 
   <section class="card disabled" id="card-filter">
-    <h2><span class="step">2</span> Что копировать</h2>
-    <div class="grid" id="types"></div>
-    <hr class="sep">
-    <label class="row"><input type="checkbox" id="opt-fwd"><span class="name">Оставить репосты из других чатов</span><span class="cnt" id="cnt-fwd"></span></label>
-    <label class="row"><input type="checkbox" id="opt-thumb"><span class="name">Оставить миниатюры (thumbnails)</span><span class="cnt" id="cnt-thumb"></span></label>
-    <label class="row"><input type="checkbox" id="opt-orphan"><span class="name">Файлы, не привязанные к сообщениям</span><span class="cnt" id="cnt-orphan"></span></label>
-    <div class="hint">Лежат в папке экспорта, но ни одно сообщение на них не ссылается.</div>
+    <div class="card-head">
+      <span class="step">2</span><h2 data-i18n="step2"></h2>
+      <button class="link-btn" id="all-on" data-i18n="all"></button><button class="link-btn" id="all-off" data-i18n="none"></button>
+    </div>
+    <div class="tiles" id="types"></div>
+    <div class="opts">
+      <label class="opt">
+        <span class="o-text"><span class="o-name" data-i18n="optFwd"></span><br><span class="o-hint" data-i18n="optFwdHint"></span></span>
+        <span class="badge" id="cnt-fwd"></span><input type="checkbox" class="switch" id="opt-fwd">
+      </label>
+      <label class="opt">
+        <span class="o-text"><span class="o-name" data-i18n="optThumb"></span><br><span class="o-hint" data-i18n="optThumbHint"></span></span>
+        <span class="badge" id="cnt-thumb"></span><input type="checkbox" class="switch" id="opt-thumb">
+      </label>
+      <label class="opt">
+        <span class="o-text"><span class="o-name" data-i18n="optOrphan"></span><br><span class="o-hint" data-i18n="optOrphanHint"></span></span>
+        <span class="badge" id="cnt-orphan"></span><input type="checkbox" class="switch" id="opt-orphan">
+      </label>
+    </div>
   </section>
 
   <section class="card disabled" id="card-out">
-    <h2><span class="step">3</span> Куда сохранить</h2>
-    <div class="out-row">
-      <button id="btn-out">Выбрать папку…</button>
-      <span id="out-name" class="muted">папка не выбрана</span>
+    <div class="card-head"><span class="step">3</span><h2 data-i18n="step3"></h2></div>
+    <div class="out-pick">
+      <button class="btn" id="btn-out"><svg class="icon"><use href="#i-folder-out"/></svg><span data-i18n="chooseOut"></span></button>
+      <span class="path empty" id="out-name"></span>
     </div>
-    <div class="out-row" style="margin-top:10px">
-      <span class="muted">Новая папка:</span>
+    <div class="field">
+      <label for="out-sub" data-i18n="newFolder"></label>
       <input type="text" id="out-sub" spellcheck="false">
     </div>
-    <label class="row" style="margin-top:8px;padding-left:0"><input type="checkbox" id="opt-flat"><span class="name">Все файлы в одну папку, без подпапок</span></label>
-    <div class="hint" style="margin-left:24px">Если имена совпадут, к копии добавится номер: <i>photo (2).jpg</i></div>
-    <div class="total" id="total"></div>
-    <button class="primary" id="btn-run" disabled>Создать копию</button>
-    <progress id="progress" value="0" max="1" hidden></progress>
-    <div id="status"></div>
+    <div class="opts" style="margin-top:12px">
+      <label class="opt">
+        <span class="o-text"><span class="o-name" data-i18n="optFlat"></span><br><span class="o-hint" data-i18n="optFlatHint"></span></span>
+        <input type="checkbox" class="switch" id="opt-flat">
+      </label>
+    </div>
+  </section>
+
+  <section class="card" id="done" hidden>
+    <div class="card-head"><svg class="icon" id="done-ico"><use href="#i-check-circle"/></svg><h2 id="done-title"></h2></div>
+    <div id="done-text"></div>
+    <div class="done-path"><span class="path"><svg class="icon"><use href="#i-folder"/></svg><span id="done-path"></span></span></div>
+    <details class="why">
+      <summary data-i18n="howOpen"></summary>
+      <p id="done-hint"></p>
+    </details>
   </section>
 </main>
+
+<div id="bar">
+  <div class="bar-in">
+    <div class="bar-text">
+      <div id="total"></div>
+      <div id="status"></div>
+      <div class="progress" id="progress" hidden><div></div></div>
+    </div>
+    <button class="btn primary big" id="btn-run" disabled data-i18n="run"></button>
+  </div>
+</div>
 
 <script id="core">
 'use strict';
 /* ===== Ядро: разбор экспорта и фильтрация. Не зависит от API файловой системы браузера. ===== */
 const TgCore = (() => {
-  const TYPES = [
-    ['photo', 'Фото'], ['video', 'Видео'], ['gif', 'GIF-анимации'], ['round', 'Видеокружки'],
-    ['voice', 'Голосовые'], ['audio', 'Аудио'], ['document', 'Документы'], ['sticker', 'Стикеры'],
-    ['other', 'Прочее'],
-  ];
+  const TYPES = ['photo', 'video', 'gif', 'round', 'voice', 'audio', 'document', 'sticker', 'other'];
+  // Ошибки с кодом: текст подставляет интерфейс на нужном языке.
+  const fail = (code, data = {}) => Object.assign(new Error(code), { code, ...data });
   const THUMB_RE = /_thumb\.(jpe?g|png|webp)$/i;
   const MEDIA_TYPE_MAP = {
     photo: 'photo', video_file: 'video', animation: 'gif', voice_message: 'voice',
@@ -271,7 +511,7 @@ const TgCore = (() => {
       for (const f of jsons) {
         let data;
         try { data = JSON.parse(await readText(f)); }
-        catch (e) { throw new Error(`Не удалось прочитать ${f.path}: ${e.message}`); }
+        catch (e) { throw fail('BAD_JSON', { path: f.path, detail: e.message }); }
         const name = collectJson(data, dirname(f.path), add, stat);
         chatName = chatName || name;
       }
@@ -282,7 +522,7 @@ const TgCore = (() => {
         chatName = chatName || name;
       }
     } else {
-      throw new Error('В папке нет result.json или messages.html. Это точно папка экспорта Telegram?');
+      throw fail('NO_EXPORT');
     }
 
     const entries = [];
@@ -354,30 +594,296 @@ const TgCore = (() => {
 })();
 </script>
 
-<script id="app">
+<script id="i18n">
 'use strict';
-/* ===== Интерфейс и работа с папками (File System Access API) ===== */
-const $ = id => document.getElementById(id);
-const state = { src: null, analysis: null, out: null, busy: false };
-
-function fmtSize(n) {
-  const u = ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ'];
-  let i = 0;
-  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
-  return (i ? n.toFixed(n < 10 ? 1 : 0) : n) + ' ' + u[i];
-}
-const fmtNum = n => n.toLocaleString('ru-RU');
-const sumSize = list => list.reduce((s, e) => s + e.size, 0);
-function plural(n, one, few, many) {
+/* ===== Тексты интерфейса: ru / en ===== */
+function pluralRu(n, one, few, many) {
   const m10 = n % 10, m100 = n % 100;
   if (m10 === 1 && m100 !== 11) return one;
   if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
   return many;
 }
-const filesWord = n => `${fmtNum(n)} ${plural(n, 'файл', 'файла', 'файлов')}`;
+const I18N = {
+  ru: {
+    locale: 'ru-RU',
+    units: ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ'],
+    files: n => pluralRu(n, 'файл', 'файла', 'файлов'),
+    title: 'Фильтр экспорта Telegram',
+    subtitle: 'Копирует нужные файлы из экспорта чата без миниатюр и репостов. Работает локально, файлы никуда не отправляются.',
+    step1: 'Папка экспорта',
+    dropTitle: 'Перетащите сюда папку экспорта',
+    dropLoaded: name => `Папка «${name}»`,
+    dropHint: 'Папка с <b>result.json</b> (JSON-экспорт) или <b>messages.html</b> (HTML-экспорт), обычно называется ChatExport_…',
+    pickSrc: 'Выбрать папку экспорта',
+    changeSrc: 'Сменить папку',
+    step2: 'Что копировать', all: 'Все', none: 'Ничего',
+    optFwd: 'Оставить репосты из других чатов', optFwdHint: 'Сообщения, пересланные из каналов, групп и личек',
+    optThumb: 'Оставить миниатюры', optThumbHint: 'Превью видео, стикеров и фото (*_thumb.jpg)',
+    optOrphan: 'Файлы без сообщений', optOrphanHint: 'Лежат в папке экспорта, но ни одно сообщение на них не ссылается',
+    step3: 'Куда сохранить', chooseOut: 'Выбрать папку…', noOut: 'папка не выбрана',
+    newFolder: 'Внутри будет создана новая папка',
+    optFlat: 'Все файлы в одну папку',
+    optFlatHint: 'Без подпапок photos/, video_files/… При совпадении имён добавится номер: photo (2).jpg',
+    run: 'Создать копию',
+    types: { photo: 'Фото', video: 'Видео', gif: 'GIF', round: 'Кружки', voice: 'Голосовые', audio: 'Аудио', document: 'Документы', sticker: 'Стикеры', other: 'Прочее' },
+    scanning: n => n ? `Сканирую папку… ${n}` : 'Сканирую папку…',
+    sizing: (d, n) => `Определяю размеры файлов… ${d} из ${n}`,
+    reading: 'Читаю сообщения…',
+    pFormat: 'Формат', pMessages: 'Сообщений', pForwarded: 'Репостов', pFiles: 'Файлов',
+    pNotExported: 'Не выгружено при экспорте', pNotExportedTip: 'Telegram не выгрузил эти файлы (ограничение размера или типа в настройках экспорта)',
+    pMissing: 'Нет на диске', pMissingTip: 'Сообщения ссылаются на файлы, которых нет в папке',
+    total: 'Будет скопировано:',
+    needOut: 'Выберите, куда сохранить — шаг 3',
+    nothing: 'Ничего не выбрано',
+    copying: (d, n, b, t) => `Копирую… ${d} из ${n} (${b} из ${t})`,
+    doneStatus: (ok, err) => `Готово: скопировано ${ok}` + (err ? `, ошибок: ${err}` : '') + '.',
+    doneTitle: 'Готово', doneTitleErr: n => `Готово, но с ошибками (${n})`,
+    doneText: (f, s, err) => `Скопировано ${f}, ${s}.` + (err ? ' Список ошибок — в _report.txt.' : ''),
+    howOpen: 'Почему нет кнопки «Открыть папку»?',
+    doneHint: out => `Браузер не может сам открыть Проводник и не знает полный путь на диске. Откройте папку «${out}», которую вы выбрали на шаге 3, — внутри будет новая папка с копиями и файл _report.txt со списком скопированного.`,
+    error: 'Ошибка',
+    errNoExport: 'в папке нет result.json или messages.html. Это точно папка экспорта Telegram?',
+    errBadJson: (p, d) => `не удалось прочитать ${p}: ${d}`,
+    errSecurity: 'браузер запретил доступ к папкам на этой странице. Откройте файл напрямую в Edge или Chrome (не во встроенном превью редактора).',
+    errNoApi: 'этот браузер не умеет работать с папками — см. подсказку вверху страницы.',
+    errNoWrite: 'нет разрешения на запись в выбранную папку',
+    errDragApi: 'перетаскивание папок здесь не поддерживается — см. подсказку вверху страницы.',
+    errNotDir: 'нужно перетащить папку, а не файл.',
+    nFramed: '<b>Страница открыта во встроенном окне</b> (например, в превью редактора), здесь доступ к папкам обычно запрещён. Откройте файл <b>tg-export-filter.html</b> напрямую в Edge или Chrome.',
+    nUnsupported: name => `<b>${name} не умеет работать с папками</b>, поэтому приложение здесь не запустится. Откройте файл в <b>Microsoft Edge</b> (есть в Windows) или <b>Google Chrome</b>.`,
+    nFlagTitle: name => `<b>В ${name || 'этом браузере'} отключён доступ к папкам</b> (File System Access API).`,
+    nBraveDefault: 'Brave выключает его по умолчанию.',
+    nHowEnable: 'Чтобы включить:',
+    nStep1: 'Скопируйте адрес', nStep1b: 'и откройте его в новой вкладке.',
+    nStep2: 'Переключите пункт <b>File System Access API</b> в <b>Enabled</b>.',
+    nStep3: 'Нажмите <b>Relaunch</b> (перезапуск браузера) и откройте этот файл снова.',
+    nOrEdge: 'Или просто откройте файл в <b>Microsoft Edge</b> — там всё работает без настроек.',
+    copy: 'Копировать', copied: 'Скопировано',
+    thisBrowser: 'Этот браузер',
+    supTitle: 'Какие браузеры подходят',
+    supChrome: 'работают сразу', supBrave: 'нужно включить флаг',
+    supOther: 'обычно работают; если нет — тот же флаг в их настройках flags', supNo: 'не поддерживают работу с папками',
+    supOtherNames: 'Opera, Vivaldi, Яндекс',
+    rTitle: 'Фильтр экспорта Telegram', rSource: 'Источник', rChat: 'чат', rTypes: 'Типы',
+    rFwd: 'Репосты', rThumb: 'миниатюры', rOrphan: 'файлы без сообщений', rLayout: 'раскладка',
+    rKept: 'оставлены', rDropped: 'исключены', rIncl: 'включены', rFlat: 'одна папка', rTree: 'как в экспорте',
+    rCounts: (all, ok, ex, err) => `Файлов в экспорте: ${all}, скопировано: ${ok}, исключено: ${ex}, ошибок: ${err}`,
+    rErrors: 'ОШИБКИ:', rCopied: 'СКОПИРОВАНО:',
+  },
+  en: {
+    locale: 'en-US',
+    units: ['B', 'KB', 'MB', 'GB', 'TB'],
+    files: n => n === 1 ? 'file' : 'files',
+    title: 'Telegram Export Filter',
+    subtitle: 'Copies the files you need from a chat export, without thumbnails and forwarded posts. Runs locally — nothing is uploaded anywhere.',
+    step1: 'Export folder',
+    dropTitle: 'Drop the export folder here',
+    dropLoaded: name => `Folder “${name}”`,
+    dropHint: 'A folder with <b>result.json</b> (JSON export) or <b>messages.html</b> (HTML export), usually named ChatExport_…',
+    pickSrc: 'Choose export folder',
+    changeSrc: 'Change folder',
+    step2: 'What to copy', all: 'All', none: 'None',
+    optFwd: 'Keep forwarded posts from other chats', optFwdHint: 'Messages forwarded from channels, groups and private chats',
+    optThumb: 'Keep thumbnails', optThumbHint: 'Previews of videos, stickers and photos (*_thumb.jpg)',
+    optOrphan: 'Files without messages', optOrphanHint: 'Present in the export folder, but no message refers to them',
+    step3: 'Where to save', chooseOut: 'Choose folder…', noOut: 'no folder selected',
+    newFolder: 'A new folder will be created inside',
+    optFlat: 'All files in one folder',
+    optFlatHint: 'No photos/, video_files/… subfolders. Duplicate names get a number: photo (2).jpg',
+    run: 'Create copy',
+    types: { photo: 'Photos', video: 'Videos', gif: 'GIFs', round: 'Video notes', voice: 'Voice', audio: 'Audio', document: 'Documents', sticker: 'Stickers', other: 'Other' },
+    scanning: n => n ? `Scanning folder… ${n}` : 'Scanning folder…',
+    sizing: (d, n) => `Reading file sizes… ${d} of ${n}`,
+    reading: 'Reading messages…',
+    pFormat: 'Format', pMessages: 'Messages', pForwarded: 'Forwarded', pFiles: 'Files',
+    pNotExported: 'Not exported', pNotExportedTip: 'Telegram skipped these files (size or type limits in the export settings)',
+    pMissing: 'Missing on disk', pMissingTip: 'Messages refer to files that are not in the folder',
+    total: 'To copy:',
+    needOut: 'Choose where to save — step 3',
+    nothing: 'Nothing selected',
+    copying: (d, n, b, t) => `Copying… ${d} of ${n} (${b} of ${t})`,
+    doneStatus: (ok, err) => `Done: ${ok} copied` + (err ? `, errors: ${err}` : '') + '.',
+    doneTitle: 'Done', doneTitleErr: n => `Done, with errors (${n})`,
+    doneText: (f, s, err) => `Copied ${f}, ${s}.` + (err ? ' The error list is in _report.txt.' : ''),
+    howOpen: 'Why is there no “Open folder” button?',
+    doneHint: out => `A browser cannot open File Explorer and does not know the full path on disk. Open the “${out}” folder you chose in step 3 — it now contains a new folder with the copies and a _report.txt file listing what was copied.`,
+    error: 'Error',
+    errNoExport: 'there is no result.json or messages.html in this folder. Is it a Telegram export folder?',
+    errBadJson: (p, d) => `could not read ${p}: ${d}`,
+    errSecurity: 'the browser blocked folder access on this page. Open the file directly in Edge or Chrome (not in an editor preview).',
+    errNoApi: 'this browser cannot work with folders — see the note at the top of the page.',
+    errNoWrite: 'no permission to write to the selected folder',
+    errDragApi: 'dropping folders is not supported here — see the note at the top of the page.',
+    errNotDir: 'please drop a folder, not a file.',
+    nFramed: '<b>This page is open in an embedded view</b> (e.g. an editor preview), where folder access is usually blocked. Open <b>tg-export-filter.html</b> directly in Edge or Chrome.',
+    nUnsupported: name => `<b>${name} cannot work with folders</b>, so the app will not run here. Open the file in <b>Microsoft Edge</b> (built into Windows) or <b>Google Chrome</b>.`,
+    nFlagTitle: name => `<b>Folder access (File System Access API) is turned off in ${name || 'this browser'}.</b>`,
+    nBraveDefault: 'Brave disables it by default.',
+    nHowEnable: 'To turn it on:',
+    nStep1: 'Copy the address', nStep1b: 'and open it in a new tab.',
+    nStep2: 'Set <b>File System Access API</b> to <b>Enabled</b>.',
+    nStep3: 'Click <b>Relaunch</b> and open this file again.',
+    nOrEdge: 'Or just open the file in <b>Microsoft Edge</b> — it works there out of the box.',
+    copy: 'Copy', copied: 'Copied',
+    thisBrowser: 'This browser',
+    supTitle: 'Which browsers work',
+    supChrome: 'work out of the box', supBrave: 'enable the flag',
+    supOther: 'usually work; if not, the same flag in their flags page', supNo: 'do not support folder access',
+    supOtherNames: 'Opera, Vivaldi, Yandex',
+    rTitle: 'Telegram Export Filter', rSource: 'Source', rChat: 'chat', rTypes: 'Types',
+    rFwd: 'Forwarded', rThumb: 'thumbnails', rOrphan: 'files without messages', rLayout: 'layout',
+    rKept: 'kept', rDropped: 'excluded', rIncl: 'included', rFlat: 'single folder', rTree: 'as in export',
+    rCounts: (all, ok, ex, err) => `Files in export: ${all}, copied: ${ok}, excluded: ${ex}, errors: ${err}`,
+    rErrors: 'ERRORS:', rCopied: 'COPIED:',
+  },
+};
 
-function setStatus(text, cls = '') { const s = $('status'); s.textContent = text; s.className = cls; }
+let LANG = (() => {
+  try { const s = localStorage.getItem('tg-filter-lang'); if (s && I18N[s]) return s; } catch { /* file:// без storage */ }
+  return /^(ru|be|uk|kk)\b/i.test(navigator.language || '') ? 'ru' : 'en';
+})();
+const t = (key, ...args) => {
+  const v = I18N[LANG][key] ?? I18N.ru[key] ?? key;
+  return typeof v === 'function' ? v(...args) : v;
+};
+</script>
 
+<script id="app">
+'use strict';
+/* ===== Интерфейс и работа с папками (File System Access API) ===== */
+const $ = id => document.getElementById(id);
+const state = { src: null, analysis: null, out: null, busy: false, srcView: null, statusView: null, doneView: null, browser: 'unknown' };
+
+function fmtSize(n) {
+  const u = t('units');
+  let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (i ? n.toLocaleString(t('locale'), { maximumFractionDigits: n < 10 ? 1 : 0 }) : n) + ' ' + u[i];
+}
+const fmtNum = n => n.toLocaleString(t('locale'));
+const sumSize = list => list.reduce((s, e) => s + e.size, 0);
+const filesWord = n => `${fmtNum(n)} ${t('files', n)}`;
+const typeLabel = id => t('types')[id] || id;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const svg = (id, cls = 'icon') => `<svg class="${cls}"><use href="#${id}"/></svg>`;
+
+/* Динамические блоки хранятся как функции, чтобы перерисовать их при смене языка. */
+function setStatus(view, cls = '') {
+  state.statusView = view ? { view, cls } : null;
+  const s = $('status');
+  s.textContent = view ? (typeof view === 'function' ? view() : view) : '';
+  s.className = cls;
+}
+function setSrc(view) { state.srcView = view; $('src-info').innerHTML = view ? view() : ''; }
+function setProgress(frac) {
+  const p = $('progress');
+  if (frac == null) { p.hidden = true; return; }
+  p.hidden = false;
+  p.firstElementChild.style.width = (Math.min(1, frac) * 100).toFixed(1) + '%';
+}
+const setLoading = textFn => setSrc(() => `<div class="loading"><span class="spinner"></span><span>${esc(textFn())}</span></div>`);
+const showSrcError = msgFn => setSrc(() => `<div class="error-box">${t('error')}: ${esc(typeof msgFn === 'function' ? msgFn() : msgFn)}</div>`);
+
+function errText(e) {
+  if (!e) return '';
+  if (e.code === 'NO_EXPORT') return t('errNoExport');
+  if (e.code === 'BAD_JSON') return t('errBadJson', e.path, e.detail);
+  if (e.code === 'NO_WRITE') return t('errNoWrite');
+  if (e.name === 'SecurityError') return t('errSecurity');
+  if (e.name === 'TypeError' && !('showDirectoryPicker' in window)) return t('errNoApi');
+  return `${e.name}: ${e.message}`;
+}
+
+/* ---------- язык ---------- */
+function applyStatic() {
+  document.documentElement.lang = LANG;
+  document.title = t('title');
+  for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  for (const el of document.querySelectorAll('[data-i18n-html]')) el.innerHTML = t(el.dataset.i18nHtml);
+  for (const b of document.querySelectorAll('.lang button')) b.setAttribute('aria-pressed', String(b.dataset.lang === LANG));
+  $('drop-title').textContent = state.analysis ? t('dropLoaded', state.src.name) : t('dropTitle');
+  $('btn-src').querySelector('span').textContent = state.analysis ? t('changeSrc') : t('pickSrc');
+  if (!state.out) $('out-name').textContent = t('noOut');
+}
+function setLang(l) {
+  LANG = l;
+  try { localStorage.setItem('tg-filter-lang', l); } catch { /* нет storage */ }
+  applyStatic();
+  renderNotice();
+  if (state.srcView) $('src-info').innerHTML = state.srcView();
+  for (const el of document.querySelectorAll('#types .t-name')) el.textContent = typeLabel(el.closest('label').querySelector('input').dataset.type);
+  if (state.statusView) setStatus(state.statusView.view, state.statusView.cls);
+  if (state.doneView) state.doneView();
+  update();
+}
+
+/* ---------- браузер ---------- */
+const BROWSERS = { edge: 'Microsoft Edge', chrome: 'Google Chrome', brave: 'Brave', opera: 'Opera', yandex: 'Yandex Browser', vivaldi: 'Vivaldi', firefox: 'Firefox', safari: 'Safari' };
+const FLAG_SCHEME = { brave: 'brave', opera: 'opera', vivaldi: 'vivaldi', yandex: 'browser', edge: 'edge', chrome: 'chrome', unknown: 'chrome' };
+
+async function detectBrowser() {
+  const ua = navigator.userAgent;
+  try { if (navigator.brave && await navigator.brave.isBrave()) return 'brave'; } catch { /* нет */ }
+  if (/Edg\//.test(ua)) return 'edge';
+  if (/OPR\//.test(ua)) return 'opera';
+  if (/YaBrowser\//.test(ua)) return 'yandex';
+  if (/Vivaldi\//.test(ua)) return 'vivaldi';
+  if (/Firefox\//.test(ua)) return 'firefox';
+  if (/Chrome\//.test(ua)) return 'chrome';
+  if (/Safari\//.test(ua)) return 'safari';
+  return 'unknown';
+}
+const isFramed = () => { try { return window.top !== window.self; } catch { return true; } };
+
+function supportTable() {
+  return `<details><summary>${t('supTitle')}</summary><table>
+    <tr><td><b>Chrome, Edge</b></td><td>${t('supChrome')}</td></tr>
+    <tr><td><b>Brave</b></td><td>${t('supBrave')} <code class="flag">brave://flags/#file-system-access-api</code></td></tr>
+    <tr><td><b>${t('supOtherNames')}</b></td><td>${t('supOther')}</td></tr>
+    <tr><td><b>Firefox, Safari</b></td><td>${t('supNo')}</td></tr></table></details>`;
+}
+
+function renderNotice() {
+  const n = $('notice');
+  const b = state.browser;
+  const api = 'showDirectoryPicker' in window;
+  let cls, icon, html;
+  if (isFramed()) {
+    cls = 'warn'; icon = 'i-alert'; html = t('nFramed');
+  } else if (api) {
+    n.hidden = true;   // браузер подходит — ничего не показываем
+    return;
+  } else if (b === 'firefox' || b === 'safari') {
+    cls = 'err'; icon = 'i-x-circle'; html = t('nUnsupported', BROWSERS[b]) + supportTable();
+  } else {
+    const flag = `${FLAG_SCHEME[b] || 'chrome'}://flags/#file-system-access-api`;
+    cls = 'warn'; icon = 'i-alert';
+    html = `${t('nFlagTitle', BROWSERS[b])} ${b === 'brave' ? t('nBraveDefault') : ''} ${t('nHowEnable')}
+      <ol>
+        <li>${t('nStep1')} <code class="flag" id="flag-url">${flag}</code><button class="btn copy" id="copy-flag">${t('copy')}</button> ${t('nStep1b')}</li>
+        <li>${t('nStep2')}</li>
+        <li>${t('nStep3')}</li>
+      </ol>
+      ${t('nOrEdge')}${supportTable()}`;
+  }
+  n.className = 'notice ' + cls;
+  n.innerHTML = svg(icon) + `<div>${html}</div>`;
+  n.hidden = false;
+  const copy = $('copy-flag');
+  if (copy) copy.addEventListener('click', async () => {
+    const text = $('flag-url').textContent;
+    try { await navigator.clipboard.writeText(text); }
+    catch {
+      const r = document.createRange(); r.selectNodeContents($('flag-url'));
+      const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy');
+    }
+    copy.textContent = t('copied');
+    setTimeout(() => { copy.textContent = t('copy'); }, 1500);
+  });
+  $('btn-src').disabled = true;
+}
+
+/* ---------- чтение папки ---------- */
 async function walk(dir, prefix, out, onCount) {
   for await (const [name, h] of dir.entries()) {
     const path = prefix ? prefix + '/' + name : name;
@@ -391,12 +897,13 @@ async function walk(dir, prefix, out, onCount) {
   }
 }
 
-async function fillSizes(files) {
-  let i = 0;
+async function fillSizes(files, onProgress) {
+  let i = 0, done = 0;
   const worker = async () => {
     while (i < files.length) {
       const f = files[i++];
       try { f.size = (await f.handle.getFile()).size; } catch { f.size = 0; }
+      if (++done % 100 === 0) onProgress(done);
     }
   };
   await Promise.all(Array.from({ length: 16 }, worker));
@@ -405,58 +912,59 @@ async function fillSizes(files) {
 async function loadSource(handle) {
   if (state.busy) return;
   state.busy = true;
-  const info = $('src-info');
   try {
     state.src = handle; state.analysis = null;
     $('card-filter').classList.add('disabled'); $('card-out').classList.add('disabled');
-    setStatus('');
-    info.textContent = 'Сканирую папку…';
+    $('bar').classList.remove('show'); $('done').hidden = true; state.doneView = null;
+    setStatus(null); setProgress(null);
+    setLoading(() => t('scanning'));
     const files = [];
-    await walk(handle, '', files, n => { if (n % 50 === 0) info.textContent = `Сканирую папку… ${filesWord(n)}`; });
-    info.textContent = `Определяю размеры файлов (${filesWord(files.length)})…`;
-    await fillSizes(files);
-    info.textContent = `Читаю сообщения…`;
+    await walk(handle, '', files, n => { if (n % 50 === 0) setLoading(() => t('scanning', filesWord(n))); });
+    setLoading(() => t('sizing', 0, fmtNum(files.length)));
+    await fillSizes(files, d => setLoading(() => t('sizing', fmtNum(d), fmtNum(files.length))));
+    setLoading(() => t('reading'));
     const a = await TgCore.analyze(files, async f => (await f.handle.getFile()).text(), new DOMParser());
     state.analysis = a;
-
-    const chat = a.chatName || handle.name;
-    const extra = [];
-    if (a.stat.notExported) extra.push(`не выгружено при экспорте: ${fmtNum(a.stat.notExported)}`);
-    if (a.stat.missingOnDisk) extra.push(`нет на диске: ${fmtNum(a.stat.missingOnDisk)}`);
-    info.innerHTML = '';
-    info.append(
-      line('Чат', chat),
-      line('Формат', a.source),
-      line('Сообщений', `${fmtNum(a.stat.messages)}, из них репостов ${fmtNum(a.stat.forwardedMessages)}`),
-      line('Файлов', `${fmtNum(a.entries.length)} (${fmtSize(sumSize(a.entries))})` + (extra.length ? ` · ${extra.join(', ')}` : '')),
-    );
-    $('out-sub').value = TgCore.sanitizeName(chat) + '_filtered';
+    setSrc(() => sourceSummary(a, handle));
+    $('card-src').classList.add('src-loaded');
+    $('out-sub').value = TgCore.sanitizeName(a.chatName || handle.name) + '_filtered';
     buildTypes();
+    applyStatic();
     $('card-filter').classList.remove('disabled'); $('card-out').classList.remove('disabled');
+    $('bar').classList.add('show');
     update();
   } catch (e) {
     console.error(e);
-    showSrcError(e.name === 'Error' ? e.message : explain(e));
+    showSrcError(() => errText(e));
   } finally {
     state.busy = false;
   }
 }
-function line(k, v) {
-  const d = document.createElement('div');
-  d.append(k + ': ', Object.assign(document.createElement('b'), { textContent: v }));
-  return d;
+
+function sourceSummary(a, handle) {
+  const pills = [
+    [t('pFormat'), a.source],
+    [t('pMessages'), fmtNum(a.stat.messages)],
+    [t('pForwarded'), fmtNum(a.stat.forwardedMessages)],
+    [t('pFiles'), `${fmtNum(a.entries.length)} · ${fmtSize(sumSize(a.entries))}`],
+  ].map(([k, v]) => `<span class="pill">${k}: <b>${esc(v)}</b></span>`);
+  if (a.stat.notExported) pills.push(`<span class="pill warn" title="${esc(t('pNotExportedTip'))}">${t('pNotExported')}: <b>${fmtNum(a.stat.notExported)}</b></span>`);
+  if (a.stat.missingOnDisk) pills.push(`<span class="pill warn" title="${esc(t('pMissingTip'))}">${t('pMissing')}: <b>${fmtNum(a.stat.missingOnDisk)}</b></span>`);
+  return `<div class="chat-title">${svg('i-check-circle')}<span>${esc(a.chatName || handle.name)}</span></div><div class="pills">${pills.join('')}</div>`;
 }
 
 function buildTypes() {
   const box = $('types');
   box.innerHTML = '';
   const present = new Set(state.analysis.entries.map(e => e.type));
-  for (const [id, label] of TgCore.TYPES) {
+  for (const id of TgCore.TYPES) {
     if (!present.has(id)) continue;
     const l = document.createElement('label');
-    l.className = 'row';
-    l.innerHTML = `<input type="checkbox" data-type="${id}" checked><span class="name"></span><span class="cnt"></span>`;
-    l.querySelector('.name').textContent = label;
+    l.className = 'tile';
+    l.innerHTML = `<input type="checkbox" data-type="${id}" checked>
+      <span class="t-ico">${svg('t-' + id)}</span>
+      <span class="t-body"><span class="t-name">${esc(typeLabel(id))}</span><span class="t-meta"></span></span>
+      <span class="check">${svg('i-check')}</span>`;
     box.append(l);
   }
 }
@@ -472,7 +980,7 @@ function update() {
   const opts = currentOpts();
   for (const input of document.querySelectorAll('#types input')) {
     const list = a.entries.filter(e => e.type === input.dataset.type && TgCore.passes(e, opts, 'type'));
-    input.closest('label').querySelector('.cnt').textContent = `${fmtNum(list.length)} · ${fmtSize(sumSize(list))}`;
+    input.closest('label').querySelector('.t-meta').textContent = `${fmtNum(list.length)} · ${fmtSize(sumSize(list))}`;
   }
   const flagCount = (flag, ignore) => {
     const list = a.entries.filter(e => e[flag] && TgCore.passes(e, opts, ignore));
@@ -483,54 +991,53 @@ function update() {
   $('cnt-orphan').textContent = flagCount('orphan', 'orphans');
 
   const sel = TgCore.select(a, opts);
-  $('total').innerHTML = '';
-  $('total').append('Будет скопировано: ', Object.assign(document.createElement('b'), { textContent: `${filesWord(sel.length)}, ${fmtSize(sumSize(sel))}` }));
-  $('btn-run').disabled = state.busy || !state.out || !sel.length || !$('out-sub').value.trim();
+  $('total').innerHTML = `${t('total')} <b>${filesWord(sel.length)}, ${fmtSize(sumSize(sel))}</b>`;
+  const btn = $('btn-run');
+  btn.disabled = state.busy || !state.out || !sel.length || !$('out-sub').value.trim();
+  btn.title = !state.out ? t('needOut') : !sel.length ? t('nothing') : '';
+  const hint = state.statusView && state.statusView.view === NEED_OUT;
+  if (!state.busy && !state.out && !state.statusView) setStatus(NEED_OUT);
+  else if (state.out && hint) setStatus(null);
 }
+const NEED_OUT = () => t('needOut');
 
-function explain(e) {
-  if (e.name === 'SecurityError') return 'браузер запретил доступ к папкам на этой странице. Откройте файл напрямую в Edge или Chrome (не во встроенном превью редактора).';
-  if (e.name === 'TypeError' && !('showDirectoryPicker' in window)) return 'этот браузер не умеет работать с папками. Нужен Edge или Chrome.';
-  return `${e.name}: ${e.message}`;
-}
-function showSrcError(msg) {
-  const info = $('src-info');
-  info.textContent = '';
-  info.append(Object.assign(document.createElement('span'), { textContent: 'Ошибка: ' + msg, style: 'color:var(--err)' }));
-}
+/* ---------- выбор папок ---------- */
 async function pickSource() {
   let h;
   try { h = await window.showDirectoryPicker({ id: 'tg-src', mode: 'read' }); }
-  catch (e) { if (e.name !== 'AbortError') showSrcError(explain(e)); return; }
+  catch (e) { if (e.name !== 'AbortError') showSrcError(() => errText(e)); return; }
   await loadSource(h);
 }
 async function pickOut() {
   try {
     state.out = await window.showDirectoryPicker({ id: 'tg-out', mode: 'readwrite' });
-    $('out-name').textContent = state.out.name;
-    $('out-name').classList.remove('muted');
+    const p = $('out-name');
+    p.innerHTML = `${svg('i-folder')}<span></span>`;
+    p.querySelector('span').textContent = state.out.name;
+    p.classList.remove('empty');
     update();
-  } catch (e) { if (e.name !== 'AbortError') setStatus('Ошибка: ' + explain(e), 'err'); }
+  } catch (e) { if (e.name !== 'AbortError') setStatus(() => `${t('error')}: ${errText(e)}`, 'err'); }
 }
 
 async function exists(dir, name) {
   try { await dir.getDirectoryHandle(name); return true; } catch { return false; }
 }
 
+/* ---------- копирование ---------- */
 async function run() {
   const a = state.analysis;
   const list = TgCore.select(a, currentOpts());
   if (!list.length || !state.out) return;
   state.busy = true; update();
-  $('card-filter').classList.add('disabled');
-  const prog = $('progress');
-  prog.hidden = false; prog.value = 0;
+  for (const id of ['card-filter', 'card-out', 'card-src']) $(id).classList.add('disabled');
+  $('done').hidden = true; state.doneView = null;
+  setProgress(0);
   const total = sumSize(list) || 1;
   const errors = [];
   try {
     if (await state.out.queryPermission({ mode: 'readwrite' }) !== 'granted' &&
         await state.out.requestPermission({ mode: 'readwrite' }) !== 'granted') {
-      throw new Error('Нет разрешения на запись в выбранную папку');
+      throw Object.assign(new Error('NO_WRITE'), { code: 'NO_WRITE' });
     }
     const base = TgCore.sanitizeName($('out-sub').value.trim());
     let name = base;
@@ -551,8 +1058,9 @@ async function run() {
 
     let done = 0, bytes = 0, i = 0;
     const tick = () => {
-      prog.value = bytes / total;
-      setStatus(`Копирую… ${fmtNum(done)} из ${fmtNum(list.length)} (${fmtSize(bytes)} из ${fmtSize(total)})`);
+      setProgress(bytes / total);
+      const d = done, b = bytes;
+      setStatus(() => t('copying', fmtNum(d), fmtNum(list.length), fmtSize(b), fmtSize(total)));
     };
     const worker = async () => {
       while (i < list.length) {
@@ -573,72 +1081,86 @@ async function run() {
     await Promise.all(Array.from({ length: 4 }, worker));
 
     const rep = await (await root.getFileHandle('_report.txt', { create: true })).createWritable();
-    await rep.write(makeReport(a, list, errors));
+    await rep.write(makeReport(a, list, errors, flat));
     await rep.close();
 
-    prog.value = 1;
-    const msg = `Готово: ${filesWord(list.length - errors.length)} скопировано в «${state.out.name}/${name}».` +
-      (errors.length ? ` Ошибок: ${errors.length}, подробности в _report.txt.` : ' Отчёт в _report.txt.');
-    setStatus(msg, errors.length ? 'err' : 'ok');
+    setProgress(1);
+    const ok = list.length - errors.length, nErr = errors.length, size = sumSize(list), outName = state.out.name;
+    setStatus(() => t('doneStatus', filesWord(ok), nErr), nErr ? 'err' : 'ok');
+    state.doneView = () => renderDone(ok, size, nErr, `${outName}\\${name}`, outName);
+    state.doneView();
+    $('done').scrollIntoView({ block: 'nearest' });
   } catch (e) {
     console.error(e);
-    setStatus('Ошибка: ' + e.message, 'err');
+    setStatus(() => `${t('error')}: ${errText(e)}`, 'err');
+    setProgress(null);
   } finally {
     state.busy = false;
-    $('card-filter').classList.remove('disabled');
+    for (const id of ['card-filter', 'card-out', 'card-src']) $(id).classList.remove('disabled');
     update();
   }
 }
 
-function makeReport(a, list, errors) {
+function renderDone(ok, bytes, nErr, path, outName) {
+  const d = $('done');
+  d.classList.toggle('has-errors', nErr > 0);
+  $('done-ico').innerHTML = `<use href="#${nErr ? 'i-alert' : 'i-check-circle'}"/>`;
+  $('done-title').textContent = nErr ? t('doneTitleErr', nErr) : t('doneTitle');
+  $('done-text').textContent = t('doneText', filesWord(ok), fmtSize(bytes), nErr);
+  $('done-path').textContent = path;
+  $('done-hint').textContent = t('doneHint', outName);
+  d.hidden = false;
+}
+
+function makeReport(a, list, errors, flat) {
   const opts = currentOpts();
-  const label = Object.fromEntries(TgCore.TYPES);
-  const excluded = a.entries.length - list.length;
+  const yesNo = (v, yes, no) => t(v ? yes : no);
   const out = [
-    `Фильтр экспорта Telegram — ${new Date().toLocaleString('ru-RU')}`,
-    `Источник: ${state.src.name} (${a.source}), чат: ${a.chatName || '—'}`,
-    `Типы: ${[...opts.types].map(t => label[t]).join(', ')}`,
-    `Репосты: ${opts.forwarded ? 'оставлены' : 'исключены'}; миниатюры: ${opts.thumbs ? 'оставлены' : 'исключены'}; файлы без сообщений: ${opts.orphans ? 'включены' : 'исключены'}`,
-    `Файлов в экспорте: ${a.entries.length}, скопировано: ${list.length - errors.length}, исключено: ${excluded}, ошибок: ${errors.length}`,
+    `${t('rTitle')} — ${new Date().toLocaleString(t('locale'))}`,
+    `${t('rSource')}: ${state.src.name} (${a.source}), ${t('rChat')}: ${a.chatName || '—'}`,
+    `${t('rTypes')}: ${[...opts.types].map(typeLabel).join(', ')}`,
+    `${t('rFwd')}: ${yesNo(opts.forwarded, 'rKept', 'rDropped')}; ${t('rThumb')}: ${yesNo(opts.thumbs, 'rKept', 'rDropped')}; ` +
+      `${t('rOrphan')}: ${yesNo(opts.orphans, 'rIncl', 'rDropped')}; ${t('rLayout')}: ${yesNo(flat, 'rFlat', 'rTree')}`,
+    t('rCounts', a.entries.length, list.length - errors.length, a.entries.length - list.length, errors.length),
     '',
   ];
-  if (errors.length) out.push('ОШИБКИ:', ...errors, '');
-  out.push('СКОПИРОВАНО:', ...list.map(e => e.target === e.path ? e.path : `${e.path} -> ${e.target}`));
+  if (errors.length) out.push(t('rErrors'), ...errors, '');
+  out.push(t('rCopied'), ...list.map(e => e.target === e.path ? e.path : `${e.path} -> ${e.target}`));
   return out.join('\r\n');
 }
 
-/* ---- события ---- */
-if (!('showDirectoryPicker' in window)) $('unsupported').style.display = 'block';
+/* ---------- события ---------- */
 const drop = $('drop');
-drop.addEventListener('click', pickSource);
-drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickSource(); } });
+$('btn-src').addEventListener('click', pickSource);
 drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
-drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('dragleave', e => { if (!drop.contains(e.relatedTarget)) drop.classList.remove('over'); });
 drop.addEventListener('drop', async e => {
   e.preventDefault();
   drop.classList.remove('over');
   const item = [...e.dataTransfer.items].find(i => i.kind === 'file');
-  if (!item || !item.getAsFileSystemHandle) { showSrcError('перетаскивание папок не поддерживается здесь. Нажмите на область и выберите папку.'); return; }
+  if (!item) return;
+  if (!item.getAsFileSystemHandle) { showSrcError(() => t('errDragApi')); return; }
   let h;
   try { h = await item.getAsFileSystemHandle(); }   // вызывается синхронно внутри обработчика
-  catch (err) { showSrcError(explain(err)); return; }
-  if (!h || h.kind !== 'directory') { showSrcError('нужно перетащить папку, а не файл.'); return; }
+  catch (err) { showSrcError(() => errText(err)); return; }
+  if (!h || h.kind !== 'directory') { showSrcError(() => t('errNotDir')); return; }
   loadSource(h);
 });
-window.addEventListener('error', e => showSrcError(e.message));
-window.addEventListener('unhandledrejection', e => showSrcError(explain(e.reason || {})));
-let framed = false;
-try { framed = window.top !== window.self; } catch { framed = true; }
-if (framed) {
-  $('unsupported').innerHTML = 'Страница открыта во встроенном окне (например, в превью редактора), здесь доступ к папкам обычно запрещён. Откройте файл <b>tg-export-filter.html</b> напрямую в Edge или Chrome.';
-  $('unsupported').style.display = 'block';
-}
 window.addEventListener('dragover', e => e.preventDefault());
 window.addEventListener('drop', e => e.preventDefault());
+window.addEventListener('error', e => showSrcError(e.message));
+window.addEventListener('unhandledrejection', e => showSrcError(() => errText(e.reason || {})));
 $('card-filter').addEventListener('change', update);
+$('all-on').addEventListener('click', () => { document.querySelectorAll('#types input').forEach(i => { i.checked = true; }); update(); });
+$('all-off').addEventListener('click', () => { document.querySelectorAll('#types input').forEach(i => { i.checked = false; }); update(); });
 $('out-sub').addEventListener('input', update);
 $('btn-out').addEventListener('click', pickOut);
 $('btn-run').addEventListener('click', run);
+for (const b of document.querySelectorAll('.lang button')) b.addEventListener('click', () => setLang(b.dataset.lang));
+
+applyStatic();
+renderNotice();   // сразу по наличию API; название браузера уточнится асинхронно
+detectBrowser().then(b => { state.browser = b; renderNotice(); });
 </script>
 </body>
 </html>
