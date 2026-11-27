@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Фильтр экспорта Telegram</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #6b7385; --line: #e3e6ec;
+    --accent: #2f7de1; --accent-text: #ffffff; --ok: #1f9d55; --warn: #c27c0e; --err: #d64545;
+    --drop: #eef4fd;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15181e; --card: #1e222a; --text: #e6e9ef; --muted: #8d95a7; --line: #2e333d;
+      --accent: #4b93ee; --accent-text: #ffffff; --ok: #3cc27a; --warn: #e0a23a; --err: #ef6b6b;
+      --drop: #1d2736;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  main { max-width: 780px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 22px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 18px 20px; margin-bottom: 16px;
+  }
+  .card h2 { font-size: 15px; margin: 0 0 12px; display: flex; gap: 8px; align-items: center; }
+  .step {
+    display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--accent); color: var(--accent-text); font-size: 12px; font-weight: 600;
+  }
+  .card.disabled { opacity: .45; pointer-events: none; }
+  #drop {
+    border: 2px dashed var(--line); border-radius: 10px; padding: 26px; text-align: center;
+    cursor: pointer; color: var(--muted); transition: background .15s, border-color .15s;
+  }
+  #drop:hover, #drop.over { background: var(--drop); border-color: var(--accent); color: var(--text); }
+  #drop strong { color: var(--text); }
+  .info { margin-top: 12px; color: var(--muted); }
+  .info b { color: var(--text); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; }
+  label.row {
+    display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer;
+  }
+  label.row:hover { background: var(--bg); }
+  label.row input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+  label.row .name { flex: 1; }
+  label.row .cnt { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+  .sep { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 2px 0 0 32px; }
+  .out-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .out-row input[type=text] {
+    flex: 1; min-width: 200px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--bg); color: var(--text); font: inherit;
+  }
+  button {
+    font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  .total { margin: 14px 0 12px; font-size: 15px; }
+  .total b { font-variant-numeric: tabular-nums; }
+  progress { width: 100%; height: 8px; margin-top: 12px; accent-color: var(--accent); }
+  #status { margin-top: 8px; color: var(--muted); min-height: 1.5em; }
+  #status.ok { color: var(--ok); }
+  #status.err { color: var(--err); }
+  .banner {
+    border: 1px solid var(--warn); color: var(--warn); border-radius: 10px; padding: 10px 14px;
+    margin-bottom: 16px; display: none;
+  }
+  .muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Фильтр экспорта Telegram</h1>
+  <p class="sub">Копирует нужные файлы из экспорта чата без миниатюр и репостов. Работает локально, файлы никуда не отправляются.</p>
+
+  <div class="banner" id="unsupported">
+    Этот браузер не умеет работать с папками. Откройте файл в <b>Microsoft Edge</b> или <b>Google Chrome</b>.
+  </div>
+
+  <section class="card" id="card-src">
+    <h2><span class="step">1</span> Папка экспорта</h2>
+    <div id="drop" tabindex="0">
+      <strong>Перетащите сюда папку экспорта</strong><br>или нажмите, чтобы выбрать
+      <div class="muted" style="margin-top:6px;font-size:12.5px">Папка с result.json (JSON-экспорт) или messages.html (HTML-экспорт)</div>
+    </div>
+    <div class="info" id="src-info"></div>
+  </section>
+
+  <section class="card disabled" id="card-filter">
+    <h2><span class="step">2</span> Что копировать</h2>
+    <div class="grid" id="types"></div>
+    <hr class="sep">
+    <label class="row"><input type="checkbox" id="opt-fwd"><span class="name">Оставить репосты из других чатов</span><span class="cnt" id="cnt-fwd"></span></label>
+    <label class="row"><input type="checkbox" id="opt-thumb"><span class="name">Оставить миниатюры (thumbnails)</span><span class="cnt" id="cnt-thumb"></span></label>
+    <label class="row"><input type="checkbox" id="opt-orphan"><span class="name">Файлы, не привязанные к сообщениям</span><span class="cnt" id="cnt-orphan"></span></label>
+    <div class="hint">Лежат в папке экспорта, но ни одно сообщение на них не ссылается.</div>
+  </section>
+
+  <section class="card disabled" id="card-out">
+    <h2><span class="step">3</span> Куда сохранить</h2>
+    <div class="out-row">
+      <button id="btn-out">Выбрать папку…</button>
+      <span id="out-name" class="muted">папка не выбрана</span>
+    </div>
+    <div class="out-row" style="margin-top:10px">
+      <span class="muted">Новая папка:</span>
+      <input type="text" id="out-sub" spellcheck="false">
+    </div>
+    <label class="row" style="margin-top:8px;padding-left:0"><input type="checkbox" id="opt-flat"><span class="name">Все файлы в одну папку, без подпапок</span></label>
+    <div class="hint" style="margin-left:24px">Если имена совпадут, к копии добавится номер: <i>photo (2).jpg</i></div>
+    <div class="total" id="total"></div>
+    <button class="primary" id="btn-run" disabled>Создать копию</button>
+    <progress id="progress" value="0" max="1" hidden></progress>
+    <div id="status"></div>
+  </section>
+</main>
+
+<script id="core">
+'use strict';
+/* ===== Ядро: разбор экспорта и фильтрация. Не зависит от API файловой системы браузера. ===== */
+const TgCore = (() => {
+  const TYPES = [
+    ['photo', 'Фото'], ['video', 'Видео'], ['gif', 'GIF-анимации'], ['round', 'Видеокружки'],
+    ['voice', 'Голосовые'], ['audio', 'Аудио'], ['document', 'Документы'], ['sticker', 'Стикеры'],
+    ['other', 'Прочее'],
+  ];
+  const THUMB_RE = /_thumb\.(jpe?g|png|webp)$/i;
+  const MEDIA_TYPE_MAP = {
+    photo: 'photo', video_file: 'video', animation: 'gif', voice_message: 'voice',
+    video_message: 'round', sticker: 'sticker', audio_file: 'audio', contact: 'other',
+  };
+  const FOLDER_MAP = {
+    photos: 'photo', video_files: 'video', round_video_messages: 'round', voice_messages: 'voice',
+    stickers: 'sticker', files: 'document', animations: 'gif', audio_files: 'audio', contacts: 'other',
+  };
+  const IMG_EXT = /\.(jpe?g|png|webp|heic|bmp|gif)$/i;
+  const VID_EXT = /\.(mp4|mov|mkv|webm|avi|m4v)$/i;
+  const AUD_EXT = /\.(mp3|m4a|ogg|oga|opus|flac|wav|aac)$/i;
+
+  const normPath = p => String(p).replace(/\\/g, '/');
+  const dirname = p => { const i = p.lastIndexOf('/'); return i < 0 ? '' : p.slice(0, i); };
+  const basename = p => p.slice(p.lastIndexOf('/') + 1);
+  const keyOf = p => p.toLowerCase();
+
+  function joinPath(dir, rel) {
+    const out = [];
+    for (const s of (dir ? dir + '/' : '').concat(normPath(rel)).split('/')) {
+      if (!s || s === '.') continue;
+      if (s === '..') out.pop(); else out.push(s);
+    }
+    return out.join('/');
+  }
+
+  function guessType(path, mediaType) {
+    if (mediaType && MEDIA_TYPE_MAP[mediaType]) return MEDIA_TYPE_MAP[mediaType];
+    const segs = path.split('/');
+    const file = segs[segs.length - 1].replace(THUMB_RE, '');
+    for (let i = segs.length - 2; i >= 0; i--) {
+      const t = FOLDER_MAP[segs[i].toLowerCase()];
+      if (t) return (t === 'document' && AUD_EXT.test(file)) ? 'audio' : t;
+    }
+    if (IMG_EXT.test(file)) return 'photo';
+    if (VID_EXT.test(file)) return 'video';
+    if (AUD_EXT.test(file)) return 'audio';
+    return 'document';
+  }
+
+  // Строка вида "(File not included. ...)" означает, что файл не выгружен.
+  const isFileRef = v => typeof v === 'string' && v.length > 0 && !v.startsWith('(');
+
+  function collectJson(data, baseDir, add, stat) {
+    const chats = [];
+    if (Array.isArray(data.messages)) chats.push(data);
+    for (const k of ['chats', 'left_chats']) {
+      if (data[k] && Array.isArray(data[k].list)) chats.push(...data[k].list);
+    }
+    for (const chat of chats) {
+      for (const m of chat.messages || []) {
+        const fwd = ('forwarded_from' in m) || ('forwarded_from_id' in m);
+        if (m.type === 'message') {
+          stat.messages++;
+          if (fwd) stat.forwardedMessages++;
+        }
+        const fields = [['photo', 'main', 'photo'], ['file', 'main', m.media_type],
+                        ['thumbnail', 'thumb', m.media_type], ['contact_vcard', 'main', 'contact']];
+        for (const [field, role, mt] of fields) {
+          if (!(field in m)) continue;
+          if (isFileRef(m[field])) add(joinPath(baseDir, m[field]), role, fwd, mt);
+          else if (role === 'main') stat.notExported++;
+        }
+      }
+    }
+    return data.name || (chats.length === 1 ? chats[0].name : '') || '';
+  }
+
+  function isLocalHtmlRef(raw) {
+    if (!raw) return false;
+    raw = raw.trim();
+    if (!raw || raw.startsWith('#')) return false;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) return false;          // http:, tg:, mailto:, javascript: …
+    if (/\.html?([#?]|$)/i.test(raw)) return false;               // ссылки на другие страницы экспорта
+    if (/^(\.\/)?(css|js|images)\//i.test(raw)) return false;     // оформление HTML-экспорта
+    return true;
+  }
+  function decodeRef(raw) {
+    raw = raw.trim().split('#')[0].split('?')[0];
+    try { return decodeURIComponent(raw); } catch { return raw; }
+  }
+
+  function collectHtml(text, baseDir, add, stat, parser) {
+    const doc = parser.parseFromString(text, 'text/html');
+    const msgs = doc.querySelectorAll('div.message.default');
+    stat.messages += msgs.length;
+    for (const m of msgs) if (m.querySelector('.forwarded')) stat.forwardedMessages++;
+
+    for (const el of doc.querySelectorAll('a[href], img[src], video[src], audio[src], source[src]')) {
+      if (el.closest('.userpic, .userpic_wrap')) continue;
+      const raw = el.getAttribute(el.tagName === 'A' ? 'href' : 'src');
+      if (!isLocalHtmlRef(raw)) continue;
+      const path = joinPath(baseDir, decodeRef(raw));
+      const fwd = !!el.closest('.forwarded');
+      let role = 'main';
+      if (el.tagName === 'IMG') {
+        const a = el.closest('a[href]');
+        const href = a && a.getAttribute('href');
+        if ((href && isLocalHtmlRef(href) && joinPath(baseDir, decodeRef(href)) !== path) || THUMB_RE.test(path)) role = 'thumb';
+      }
+      let mt;
+      if (el.closest('.animated_wrap, .media_animation')) mt = 'animation';
+      else if (el.closest('.media_voice_message')) mt = 'voice_message';
+      else if (el.closest('.media_audio_file')) mt = 'audio_file';
+      add(path, role, fwd, mt);
+    }
+    const title = doc.querySelector('.page_header .text');
+    return title ? title.textContent.trim() : '';
+  }
+
+  /**
+   * files: [{ path, size, ...любые поля }], пути через "/" относительно корня выбранной папки.
+   * readText(file): Promise<string>.  parser: DOMParser (нужен только для HTML-экспорта).
+   */
+  async function analyze(files, readText, parser) {
+    const index = new Map(files.map(f => [keyOf(f.path), f]));
+    const stat = { messages: 0, forwardedMessages: 0, notExported: 0, missingOnDisk: 0 };
+    const refs = new Map();
+    const add = (path, role, fwd, mediaType) => {
+      const k = keyOf(path);
+      let r = refs.get(k);
+      if (!r) refs.set(k, r = { path, main: [], thumb: [] });
+      r[role].push({ fwd, mediaType });
+    };
+
+    const depth = f => f.path.split('/').length;
+    const jsons = files.filter(f => basename(f.path).toLowerCase() === 'result.json').sort((a, b) => depth(a) - depth(b));
+    const htmls = files.filter(f => /^messages\d*\.html$/i.test(basename(f.path)))
+      .sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
+
+    let source, chatName = '';
+    if (jsons.length) {
+      source = 'JSON';
+      for (const f of jsons) {
+        let data;
+        try { data = JSON.parse(await readText(f)); }
+        catch (e) { throw new Error(`Не удалось прочитать ${f.path}: ${e.message}`); }
+        const name = collectJson(data, dirname(f.path), add, stat);
+        chatName = chatName || name;
+      }
+    } else if (htmls.length) {
+      source = 'HTML';
+      for (const f of htmls) {
+        const name = collectHtml(await readText(f), dirname(f.path), add, stat, parser);
+        chatName = chatName || name;
+      }
+    } else {
+      throw new Error('В папке нет result.json или messages.html. Это точно папка экспорта Telegram?');
+    }
+
+    const entries = [];
+    const used = new Set();
+    for (const [k, r] of refs) {
+      const file = index.get(k);
+      if (!file) { if (r.main.length) stat.missingOnDisk++; continue; }
+      used.add(k);
+      const isThumb = r.main.length === 0;
+      const list = isThumb ? r.thumb : r.main;
+      entries.push({
+        file, path: file.path, size: file.size || 0,
+        type: guessType(file.path, list[0].mediaType),
+        thumb: isThumb,
+        forwarded: list.every(x => x.fwd),   // если хоть одно сообщение не репост — файл оригинальный
+        orphan: false,
+      });
+    }
+
+    const isServiceFile = p => {
+      const lower = p.toLowerCase(), name = basename(lower);
+      if (name === 'result.json') return true;
+      if (/\.html?$/.test(name) && !/(^|\/)files\//.test(lower)) return true;
+      return /(^|\/)(css|js|images)\//.test(lower) && source === 'HTML';
+    };
+    for (const f of files) {
+      const k = keyOf(f.path);
+      if (used.has(k) || isServiceFile(f.path)) continue;
+      entries.push({
+        file: f, path: f.path, size: f.size || 0, type: guessType(f.path),
+        thumb: THUMB_RE.test(f.path), forwarded: false, orphan: true,
+      });
+    }
+    entries.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
+    return { source, chatName, stat, entries };
+  }
+
+  /** opts: { types: Set<string>, forwarded: bool, thumbs: bool, orphans: bool } */
+  function passes(e, opts, ignore) {
+    if (ignore !== 'type' && !opts.types.has(e.type)) return false;
+    if (ignore !== 'thumbs' && e.thumb && !opts.thumbs) return false;
+    if (ignore !== 'forwarded' && e.forwarded && !opts.forwarded) return false;
+    if (ignore !== 'orphans' && e.orphan && !opts.orphans) return false;
+    return true;
+  }
+  const select = (analysis, opts) => analysis.entries.filter(e => passes(e, opts));
+
+  /** Пути назначения: как в экспорте или все в корень с нумерацией совпавших имён. */
+  function targetPaths(list, flat) {
+    if (!flat) return list.map(e => e.path);
+    const taken = new Set(['_report.txt']);
+    return list.map(e => {
+      const name = basename(e.path);
+      const dot = name.lastIndexOf('.');
+      const stem = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
+      let candidate = name;
+      for (let n = 2; taken.has(candidate.toLowerCase()); n++) candidate = `${stem} (${n})${ext}`;
+      taken.add(candidate.toLowerCase());
+      return candidate;
+    });
+  }
+
+  function sanitizeName(name) {
+    const s = String(name || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, '').trim().slice(0, 80);
+    return s || 'telegram_export';
+  }
+
+  return { TYPES, analyze, select, passes, guessType, joinPath, dirname, basename, sanitizeName, targetPaths };
+})();
+</script>
+
+<script id="app">
+'use strict';
+/* ===== Интерфейс и работа с папками (File System Access API) ===== */
+const $ = id => document.getElementById(id);
+const state = { src: null, analysis: null, out: null, busy: false };
+
+function fmtSize(n) {
+  const u = ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ'];
+  let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (i ? n.toFixed(n < 10 ? 1 : 0) : n) + ' ' + u[i];
+}
+const fmtNum = n => n.toLocaleString('ru-RU');
+const sumSize = list => list.reduce((s, e) => s + e.size, 0);
+function plural(n, one, few, many) {
+  const m10 = n % 10, m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
+}
+const filesWord = n => `${fmtNum(n)} ${plural(n, 'файл', 'файла', 'файлов')}`;
+
+function setStatus(text, cls = '') { const s = $('status'); s.textContent = text; s.className = cls; }
+
+async function walk(dir, prefix, out, onCount) {
+  for await (const [name, h] of dir.entries()) {
+    const path = prefix ? prefix + '/' + name : name;
+    if (h.kind === 'directory') {
+      if (/_filtered(_\d+)?$/i.test(name)) continue;   // результаты прошлых запусков
+      await walk(h, path, out, onCount);
+    } else {
+      out.push({ path, handle: h, size: 0 });
+      onCount(out.length);
+    }
+  }
+}
+
+async function fillSizes(files) {
+  let i = 0;
+  const worker = async () => {
+    while (i < files.length) {
+      const f = files[i++];
+      try { f.size = (await f.handle.getFile()).size; } catch { f.size = 0; }
+    }
+  };
+  await Promise.all(Array.from({ length: 16 }, worker));
+}
+
+async function loadSource(handle) {
+  if (state.busy) return;
+  state.busy = true;
+  const info = $('src-info');
+  try {
+    state.src = handle; state.analysis = null;
+    $('card-filter').classList.add('disabled'); $('card-out').classList.add('disabled');
+    setStatus('');
+    info.textContent = 'Сканирую папку…';
+    const files = [];
+    await walk(handle, '', files, n => { if (n % 50 === 0) info.textContent = `Сканирую папку… ${filesWord(n)}`; });
+    info.textContent = `Определяю размеры файлов (${filesWord(files.length)})…`;
+    await fillSizes(files);
+    info.textContent = `Читаю сообщения…`;
+    const a = await TgCore.analyze(files, async f => (await f.handle.getFile()).text(), new DOMParser());
+    state.analysis = a;
+
+    const chat = a.chatName || handle.name;
+    const extra = [];
+    if (a.stat.notExported) extra.push(`не выгружено при экспорте: ${fmtNum(a.stat.notExported)}`);
+    if (a.stat.missingOnDisk) extra.push(`нет на диске: ${fmtNum(a.stat.missingOnDisk)}`);
+    info.innerHTML = '';
+    info.append(
+      line('Чат', chat),
+      line('Формат', a.source),
+      line('Сообщений', `${fmtNum(a.stat.messages)}, из них репостов ${fmtNum(a.stat.forwardedMessages)}`),
+      line('Файлов', `${fmtNum(a.entries.length)} (${fmtSize(sumSize(a.entries))})` + (extra.length ? ` · ${extra.join(', ')}` : '')),
+    );
+    $('out-sub').value = TgCore.sanitizeName(chat) + '_filtered';
+    buildTypes();
+    $('card-filter').classList.remove('disabled'); $('card-out').classList.remove('disabled');
+    update();
+  } catch (e) {
+    console.error(e);
+    showSrcError(e.name === 'Error' ? e.message : explain(e));
+  } finally {
+    state.busy = false;
+  }
+}
+function line(k, v) {
+  const d = document.createElement('div');
+  d.append(k + ': ', Object.assign(document.createElement('b'), { textContent: v }));
+  return d;
+}
+
+function buildTypes() {
+  const box = $('types');
+  box.innerHTML = '';
+  const present = new Set(state.analysis.entries.map(e => e.type));
+  for (const [id, label] of TgCore.TYPES) {
+    if (!present.has(id)) continue;
+    const l = document.createElement('label');
+    l.className = 'row';
+    l.innerHTML = `<input type="checkbox" data-type="${id}" checked><span class="name"></span><span class="cnt"></span>`;
+    l.querySelector('.name').textContent = label;
+    box.append(l);
+  }
+}
+
+function currentOpts() {
+  const types = new Set([...document.querySelectorAll('#types input:checked')].map(i => i.dataset.type));
+  return { types, forwarded: $('opt-fwd').checked, thumbs: $('opt-thumb').checked, orphans: $('opt-orphan').checked };
+}
+
+function update() {
+  const a = state.analysis;
+  if (!a) return;
+  const opts = currentOpts();
+  for (const input of document.querySelectorAll('#types input')) {
+    const list = a.entries.filter(e => e.type === input.dataset.type && TgCore.passes(e, opts, 'type'));
+    input.closest('label').querySelector('.cnt').textContent = `${fmtNum(list.length)} · ${fmtSize(sumSize(list))}`;
+  }
+  const flagCount = (flag, ignore) => {
+    const list = a.entries.filter(e => e[flag] && TgCore.passes(e, opts, ignore));
+    return list.length ? `${fmtNum(list.length)} · ${fmtSize(sumSize(list))}` : '0';
+  };
+  $('cnt-fwd').textContent = flagCount('forwarded', 'forwarded');
+  $('cnt-thumb').textContent = flagCount('thumb', 'thumbs');
+  $('cnt-orphan').textContent = flagCount('orphan', 'orphans');
+
+  const sel = TgCore.select(a, opts);
+  $('total').innerHTML = '';
+  $('total').append('Будет скопировано: ', Object.assign(document.createElement('b'), { textContent: `${filesWord(sel.length)}, ${fmtSize(sumSize(sel))}` }));
+  $('btn-run').disabled = state.busy || !state.out || !sel.length || !$('out-sub').value.trim();
+}
+
+function explain(e) {
+  if (e.name === 'SecurityError') return 'браузер запретил доступ к папкам на этой странице. Откройте файл напрямую в Edge или Chrome (не во встроенном превью редактора).';
+  if (e.name === 'TypeError' && !('showDirectoryPicker' in window)) return 'этот браузер не умеет работать с папками. Нужен Edge или Chrome.';
+  return `${e.name}: ${e.message}`;
+}
+function showSrcError(msg) {
+  const info = $('src-info');
+  info.textContent = '';
+  info.append(Object.assign(document.createElement('span'), { textContent: 'Ошибка: ' + msg, style: 'color:var(--err)' }));
+}
+async function pickSource() {
+  let h;
+  try { h = await window.showDirectoryPicker({ id: 'tg-src', mode: 'read' }); }
+  catch (e) { if (e.name !== 'AbortError') showSrcError(explain(e)); return; }
+  await loadSource(h);
+}
+async function pickOut() {
+  try {
+    state.out = await window.showDirectoryPicker({ id: 'tg-out', mode: 'readwrite' });
+    $('out-name').textContent = state.out.name;
+    $('out-name').classList.remove('muted');
+    update();
+  } catch (e) { if (e.name !== 'AbortError') setStatus('Ошибка: ' + explain(e), 'err'); }
+}
+
+async function exists(dir, name) {
+  try { await dir.getDirectoryHandle(name); return true; } catch { return false; }
+}
+
+async function run() {
+  const a = state.analysis;
+  const list = TgCore.select(a, currentOpts());
+  if (!list.length || !state.out) return;
+  state.busy = true; update();
+  $('card-filter').classList.add('disabled');
+  const prog = $('progress');
+  prog.hidden = false; prog.value = 0;
+  const total = sumSize(list) || 1;
+  const errors = [];
+  try {
+    if (await state.out.queryPermission({ mode: 'readwrite' }) !== 'granted' &&
+        await state.out.requestPermission({ mode: 'readwrite' }) !== 'granted') {
+      throw new Error('Нет разрешения на запись в выбранную папку');
+    }
+    const base = TgCore.sanitizeName($('out-sub').value.trim());
+    let name = base;
+    for (let n = 2; await exists(state.out, name); n++) name = `${base}_${n}`;
+    const root = await state.out.getDirectoryHandle(name, { create: true });
+
+    const dirs = new Map([['', Promise.resolve(root)]]);
+    const getDir = path => {
+      if (!dirs.has(path)) {
+        dirs.set(path, getDir(TgCore.dirname(path)).then(p => p.getDirectoryHandle(TgCore.basename(path), { create: true })));
+      }
+      return dirs.get(path);
+    };
+
+    const flat = $('opt-flat').checked;
+    const targets = TgCore.targetPaths(list, flat);
+    list.forEach((e, k) => { e.target = targets[k]; });
+
+    let done = 0, bytes = 0, i = 0;
+    const tick = () => {
+      prog.value = bytes / total;
+      setStatus(`Копирую… ${fmtNum(done)} из ${fmtNum(list.length)} (${fmtSize(bytes)} из ${fmtSize(total)})`);
+    };
+    const worker = async () => {
+      while (i < list.length) {
+        const e = list[i++];
+        try {
+          const dir = await getDir(TgCore.dirname(e.target));
+          const fh = await dir.getFileHandle(TgCore.basename(e.target), { create: true });
+          const file = await e.file.handle.getFile();
+          const w = await fh.createWritable();
+          await file.stream().pipeTo(w);
+        } catch (err) {
+          errors.push(`${e.path}: ${err.message}`);
+        }
+        done++; bytes += e.size; tick();
+      }
+    };
+    tick();
+    await Promise.all(Array.from({ length: 4 }, worker));
+
+    const rep = await (await root.getFileHandle('_report.txt', { create: true })).createWritable();
+    await rep.write(makeReport(a, list, errors));
+    await rep.close();
+
+    prog.value = 1;
+    const msg = `Готово: ${filesWord(list.length - errors.length)} скопировано в «${state.out.name}/${name}».` +
+      (errors.length ? ` Ошибок: ${errors.length}, подробности в _report.txt.` : ' Отчёт в _report.txt.');
+    setStatus(msg, errors.length ? 'err' : 'ok');
+  } catch (e) {
+    console.error(e);
+    setStatus('Ошибка: ' + e.message, 'err');
+  } finally {
+    state.busy = false;
+    $('card-filter').classList.remove('disabled');
+    update();
+  }
+}
+
+function makeReport(a, list, errors) {
+  const opts = currentOpts();
+  const label = Object.fromEntries(TgCore.TYPES);
+  const excluded = a.entries.length - list.length;
+  const out = [
+    `Фильтр экспорта Telegram — ${new Date().toLocaleString('ru-RU')}`,
+    `Источник: ${state.src.name} (${a.source}), чат: ${a.chatName || '—'}`,
+    `Типы: ${[...opts.types].map(t => label[t]).join(', ')}`,
+    `Репосты: ${opts.forwarded ? 'оставлены' : 'исключены'}; миниатюры: ${opts.thumbs ? 'оставлены' : 'исключены'}; файлы без сообщений: ${opts.orphans ? 'включены' : 'исключены'}`,
+    `Файлов в экспорте: ${a.entries.length}, скопировано: ${list.length - errors.length}, исключено: ${excluded}, ошибок: ${errors.length}`,
+    '',
+  ];
+  if (errors.length) out.push('ОШИБКИ:', ...errors, '');
+  out.push('СКОПИРОВАНО:', ...list.map(e => e.target === e.path ? e.path : `${e.path} -> ${e.target}`));
+  return out.join('\r\n');
+}
+
+/* ---- события ---- */
+if (!('showDirectoryPicker' in window)) $('unsupported').style.display = 'block';
+const drop = $('drop');
+drop.addEventListener('click', pickSource);
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickSource(); } });
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', async e => {
+  e.preventDefault();
+  drop.classList.remove('over');
+  const item = [...e.dataTransfer.items].find(i => i.kind === 'file');
+  if (!item || !item.getAsFileSystemHandle) { showSrcError('перетаскивание папок не поддерживается здесь. Нажмите на область и выберите папку.'); return; }
+  let h;
+  try { h = await item.getAsFileSystemHandle(); }   // вызывается синхронно внутри обработчика
+  catch (err) { showSrcError(explain(err)); return; }
+  if (!h || h.kind !== 'directory') { showSrcError('нужно перетащить папку, а не файл.'); return; }
+  loadSource(h);
+});
+window.addEventListener('error', e => showSrcError(e.message));
+window.addEventListener('unhandledrejection', e => showSrcError(explain(e.reason || {})));
+let framed = false;
+try { framed = window.top !== window.self; } catch { framed = true; }
+if (framed) {
+  $('unsupported').innerHTML = 'Страница открыта во встроенном окне (например, в превью редактора), здесь доступ к папкам обычно запрещён. Откройте файл <b>tg-export-filter.html</b> напрямую в Edge или Chrome.';
+  $('unsupported').style.display = 'block';
+}
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => e.preventDefault());
+$('card-filter').addEventListener('change', update);
+$('out-sub').addEventListener('input', update);
+$('btn-out').addEventListener('click', pickOut);
+$('btn-run').addEventListener('click', run);
+</script>
+</body>
+</html>
